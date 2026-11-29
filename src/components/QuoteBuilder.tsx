@@ -532,7 +532,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     }
     return n;
   });
-  const closePreview = () => { setPreview(null); setEditNote(true); setTimeout(() => chosenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
+  const closePreview = () => { if (userMode) { setPreview(null); setShownOnce(true); return; } setPreview(null); setEditNote(true); setTimeout(() => chosenRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50); };
   const remove = (k: string) => { if (lines[k]?.auto) setDismissed((s) => new Set(s).add(k)); setLines((p) => { const n = { ...p }; delete n[k]; return n; }); };
   const addCustom = () => {
     const price = Number(custom.price);
@@ -707,6 +707,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   // User mode wizard (bot order): type → (method) → value → day/night → (voltage) → max load / pick inverter → battery/storage → quote.
   const uQuote = userMode && !!path && dnPicked && chosen.length > 0 && (batDone || (!lvBat && !hvBase));
   const uBat = userMode && !uQuote && chosen.length > 0 && !!(lvBat || hvBase);
+  const [shownOnce, setShownOnce] = useState(false);
   const uBack = () => {
     setMsg(null);
     if (uQuote || uBat) {
@@ -729,6 +730,12 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     if (dnPicked) return setDnPicked(false);
     if (valOk) return setValOk(false);
     if (path === "com" && comM) { setComM(null); setDaily(""); return; }
+    setPath(null); setComM(null); setDaily("");
+  };
+  const startOver = () => {
+    setShownOnce(false); setMsg(null); clearResult(); setBatDone(false); setPendPick(null);
+    setEq(null); setBrandPick(null); setBrandSel(null); setLoadOpts(null); setInvMode(null); setVolt(null);
+    setInvs(null); setInvKw(null); setDnPicked(false); setDnLate(false); setValOk(false);
     setPath(null); setComM(null); setDaily("");
   };
   const uBig = "rounded-xl border px-3 py-3 text-sm font-bold";
@@ -1007,6 +1014,10 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
       </section>
 
       {(!userMode || uQuote) && <aside className="flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
+        {userMode && shownOnce && !preview ? <div className="flex flex-col gap-3 py-8">
+          <button type="button" onClick={() => generate()} disabled={busy} className="rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الإنشاء..." : "عرض السعر"}</button>
+          <button type="button" onClick={startOver} className="rounded-xl border px-3 py-3 text-sm font-bold">الرجوع للبداية</button>
+        </div> : <>
         {!userMode && <select value={custId ?? ""} onChange={(e) => pickCustomer(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs">
           <option value="">— العميل: جديد / بدون —</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone} {c.name ? `(${c.phone})` : ""}</option>)}
@@ -1096,6 +1107,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
         {generated && (
           <button onClick={doSave} disabled={busy} className="flex items-center justify-center gap-1 rounded-md border-2 border-primary py-1 text-xs font-bold text-primary transition hover:bg-primary/10 disabled:opacity-50 animate-in fade-in"><Save className="h-3.5 w-3.5" />{busy ? "جارٍ الحفظ..." : "حفظ عرض السعر"}</button>
         )}
+        </>}
       </aside>}
     </div>
   );
