@@ -301,18 +301,18 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   .qt .info .val{font-weight:700}
   .qt .info .gap{width:24px}
   .qt .items{width:100%;border-collapse:collapse;table-layout:fixed}
-  .qt .items th{background:#ed1c24;color:#fff;font-weight:700;font-size:12px;border:1px solid #c4161d;padding:6px 4px;text-align:center}
-  .qt .items td{border:1px solid #bdbdbd;vertical-align:top;padding:7px 6px}
+  .qt .items th{background:#ed1c24;color:#fff;font-weight:700;font-size:10px;border:1px solid #c4161d;padding:4px 3px;text-align:center}
+  .qt .items td{border:1px solid #bdbdbd;vertical-align:top;padding:4px 4px;font-size:9.5px}
   .qt .items tr.it:nth-child(even) td{background:#fafafa}
   .qt td.c{text-align:center;font-weight:700}
   .qt td.m{text-align:center;font-weight:700;white-space:nowrap}
-  .qt .t{font-weight:800;font-size:12.5px;line-height:1.5;margin-bottom:5px;text-align:right}
-  .qt .sp{font-size:10.5px;line-height:1.6;text-align:right}
+  .qt .t{font-weight:800;font-size:10.5px;line-height:1.4;margin-bottom:3px;text-align:right}
+  .qt .sp{font-size:8.5px;line-height:1.45;text-align:right}
   .qt .sp .sl{padding:1px 0;border-top:1px dotted #e0e0e0;unicode-bidi:plaintext}
   .qt .sp .sl:first-child{border-top:0}
   .qt .sp b{font-weight:700;color:#222}
   .qt tr{page-break-inside:avoid}
-  .qt .tot td{font-weight:800;font-size:13px;padding:8px 6px;border:1px solid #bdbdbd}
+  .qt .tot td{font-weight:800;font-size:11px;padding:5px 4px;border:1px solid #bdbdbd}
   .qt .tot .lbl{background:#f1f1f1;text-align:left}
   .qt .tot td.m{color:#ed1c24;background:#fff}
   .qt .notes{font-size:10px;margin-top:10px;line-height:1.8}
@@ -327,7 +327,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   <tr>${info("الموقع:", esc(cust.city || "—"))}<td class="gap"></td>${info("التاريخ:", ltr(date))}</tr>
   <tr>${info("الموبايل:", cust.phone ? ltr("+" + cust.phone.replace(/^\+/, "")) : "—")}<td class="gap"></td>${info("العملة:", "الدولار الأمريكي")}</tr>
   </tbody></table>
-  <table class="items"><colgroup><col style="width:28px"><col><col style="width:52px"><col style="width:50px"><col style="width:86px"><col style="width:92px"></colgroup>
+  <table class="items"><colgroup><col style="width:22px"><col><col style="width:40px"><col style="width:38px"><col style="width:70px"><col style="width:76px"></colgroup>
   <thead><tr><th>م</th><th>الصنف والمواصفات</th><th>الوحدة</th><th>الكمية</th><th>السعر</th><th>الإجمالي</th></tr></thead>
   <tbody>${rows}<tr class="tot"><td colspan="5" class="lbl">الإجمالي الكلي</td><td class="m">${ltr(money(total))}</td></tr></tbody></table>
   <div class="notes"><b>ملاحظات:</b><br>${noteList.map((n, i) => `${i + 1}. ${esc(n)}`).join("<br>")}</div>
@@ -549,7 +549,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
       const num = no ?? "ACTES-Q-" + Date.now().toString().slice(-6);
       const url = "";
       const { css, html } = await quoteDoc(num, cust, src, notes);
-      const doc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=760"><style>body{margin:0;background:#fff;padding:6mm 0}${css}</style></head><body>${html}</body></html>`;
+      const doc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=760"><style>body{margin:0;background:#fff;padding:6mm 0}${css}</style></head><body>${html}<script>(function(){var q=document.querySelector(".qt");function f(){q.style.zoom="";var r=document.documentElement.clientWidth/q.offsetWidth;q.style.zoom=r<1?String(r):""}f();addEventListener("resize",f)})()</script></body></html>`;
             setPreview({ url, name: `عرض سعر ${num} - ${cust.name || "عميل"}.pdf`, html: doc });
       setGenerated(true); setMsg(null);
     } catch (e) { setMsg("تعذر إنشاء PDF: " + (e as Error).message); } finally { setBusy(false); }
