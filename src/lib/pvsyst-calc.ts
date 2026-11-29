@@ -35,6 +35,34 @@ export function aspectsOf(d: Direction): number[] {
 export const CITIES: Record<string, { name: string; lat: number; lon: number }> = {
   sanaa: { name: "Sanaa", lat: 15.3539, lon: 44.2059 },
   aden: { name: "Aden", lat: 12.7855, lon: 45.0187 },
+  amanat: { name: "Amanat Al Asimah", lat: 15.3694, lon: 44.191 },
+  taiz: { name: "Taiz", lat: 13.5789, lon: 44.0209 },
+  hodeidah: { name: "Al Hudaydah", lat: 14.7978, lon: 42.9545 },
+  ibb: { name: "Ibb", lat: 13.9667, lon: 44.1833 },
+  dhamar: { name: "Dhamar", lat: 14.5427, lon: 44.4051 },
+  mukalla: { name: "Hadramawt - Mukalla", lat: 14.5425, lon: 49.1242 },
+  seiyun: { name: "Hadramawt - Seiyun", lat: 15.943, lon: 48.7873 },
+  marib: { name: "Marib", lat: 15.4627, lon: 45.3253 },
+  bayda: { name: "Al Bayda", lat: 13.9852, lon: 45.5727 },
+  hajjah: { name: "Hajjah", lat: 15.6943, lon: 43.6058 },
+  saada: { name: "Saada", lat: 16.9402, lon: 43.7639 },
+  amran: { name: "Amran", lat: 15.6594, lon: 43.9439 },
+  mahwit: { name: "Al Mahwit", lat: 15.4699, lon: 43.5448 },
+  raymah: { name: "Raymah", lat: 14.6278, lon: 43.7142 },
+  dhale: { name: "Ad Dali", lat: 13.6957, lon: 44.7314 },
+  lahj: { name: "Lahij", lat: 13.0582, lon: 44.8838 },
+  abyan: { name: "Abyan - Zinjibar", lat: 13.1286, lon: 45.3807 },
+  shabwah: { name: "Shabwah - Ataq", lat: 14.5377, lon: 46.8319 },
+  jawf: { name: "Al Jawf", lat: 16.1667, lon: 44.7833 },
+  mahrah: { name: "Al Mahrah - Al Ghaydah", lat: 16.2079, lon: 52.176 },
+  socotra: { name: "Socotra - Hadibu", lat: 12.6519, lon: 54.0237 },
+};
+/** Arabic labels for the governorate picker (keys of CITIES). */
+export const CITY_AR: Record<string, string> = {
+  sanaa: "صنعاء", amanat: "أمانة العاصمة", aden: "عدن", taiz: "تعز", hodeidah: "الحديدة", ibb: "إب", dhamar: "ذمار",
+  mukalla: "حضرموت – المكلا", seiyun: "حضرموت – سيئون", marib: "مأرب", bayda: "البيضاء", hajjah: "حجة", saada: "صعدة",
+  amran: "عمران", mahwit: "المحويت", raymah: "ريمة", dhale: "الضالع", lahj: "لحج", abyan: "أبين", shabwah: "شبوة",
+  jawf: "الجوف", mahrah: "المهرة", socotra: "سقطرى",
 };
 /** Tilt typed by the customer: whole/decimal degrees 0–60 (Arabic digits allowed), else null. */
 export function parseTilt(v: string | number | null | undefined): number | null {

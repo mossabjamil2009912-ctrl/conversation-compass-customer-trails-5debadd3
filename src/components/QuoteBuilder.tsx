@@ -290,7 +290,7 @@ function quoteBody(no: string, cust: { name: string; phone: string; city: string
   const h = d.getHours() % 12 || 12;
   const stamp = `${date} ${p2(h)}:${p2(d.getMinutes())} ${d.getHours() >= 12 ? "PM" : "AM"}`;
   const ltr = (s: string) => `<span class="ltr">${esc(s)}</span>`;
-  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${esc(l.name)}</div>${l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td><td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(money(l.price))}</td><td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
+  const rows = lines.map((l, i) => `<tr class="it"><td class="c">${i + 1}</td><td class="nm"><div class="t">${esc(l.name)}</div>${l.specs.length ? `<div class="sp">${l.specs.map(specRow).join("")}</div>` : ""}</td>${/تركيب/.test(l.name) ? `<td class="c"></td><td class="c"></td><td class="m"></td>` : `<td class="c">${esc(l.unit ?? "حبة")}</td><td class="c">${l.qty}</td><td class="m">${ltr(money(l.price))}</td>`}<td class="m">${ltr(money(l.price * l.qty))}</td></tr>`).join("");
   const noteList = [
     "الأسعار غير شاملة أعمال التركيب ما لم يُذكر خلاف ذلك.",
     ...(lines.some((l) => /كابل/.test(l.name)) ? ["كمية الكابل (1 متر) لتحديد سعر المتر، ويُحدد الطول الفعلي حسب مسافة الموقع."] : []),
