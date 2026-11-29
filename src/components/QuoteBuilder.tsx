@@ -992,7 +992,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
             {extraSel.mount && <div className="mt-2 flex flex-col gap-1 border-t pt-2">
               <div className="text-center text-xs font-bold">اختر نوع القاعدة (السعر للوح الواحد):</div>
               {mountItems.map((r) => (
-                <button key={r.key} type="button" aria-pressed={extraSel.mount === r.key} onClick={() => applyExtras({ ...extraSel, mount: r.key }, !userMode)} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${extraSel.mount === r.key ? "border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}>{extraSel.mount === r.key ? "✓ " : ""}{r.name} — {usd(Number(r.price ?? 0))}</button>
+                <button key={r.key} type="button" aria-pressed={extraSel.mount === r.key} onClick={() => applyExtras({ ...extraSel, mount: r.key }, !userMode)} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${extraSel.mount === r.key ? "border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}>{extraSel.mount === r.key ? "✓ " : ""}<bdi>{r.name}</bdi> — <bdi>{usd(Number(r.price ?? 0))}</bdi></button>
               ))}
             </div>}
             {userMode && <button type="button" onClick={() => { setExtrasDone(true); void generate(); }} disabled={busy} className="mt-3 w-full rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">متابعة</button>}
