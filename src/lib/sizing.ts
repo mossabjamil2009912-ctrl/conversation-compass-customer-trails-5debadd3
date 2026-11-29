@@ -42,7 +42,7 @@ export const proposedPanels = (need: number, _hv: boolean, f: Formulas = F) => r
 // "القدرة المقترحة": kWp of the actual panel count — inverters are sized on this, not on the raw need.
 export const proposedKwp = (need: number, hv: boolean, f: Formulas = F) => (proposedPanels(need, hv, f) * f.panelW) / 1000;
 // One fewer panel is allowed only if it saves a string and covers >=90% of the exact target.
-// Otherwise preserve the first electrically feasible count, including upward adjustment.
+// Otherwise preserve the first electrically feasible count, raised to full coverage when that adds no string.
 export function feasiblePanels(panels: number, s: InvSpec, units: number, f: Formulas = F, exact = panels) {
   const phase = s.hv ? "hv" : s.three;
   const limits = f.pvLimits[s.key];
@@ -56,6 +56,12 @@ export function feasiblePanels(panels: number, s: InvSpec, units: number, f: For
     if (lowerCount >= 1 && lowerCount + 1e-9 >= exact * 0.9) {
       const lower = electricalLayout(lowerCount, phase, units, f, s.key);
       if (lower.valid && lower.strings < layout.strings) return { panels: lowerCount, strings: lower.strings };
+    }
+    // Round up to full (>=100%) coverage when it adds no string and stays electrically valid.
+    const full = Math.ceil(exact - 1e-9);
+    if (full > count && full <= upper) {
+      const up = electricalLayout(full, phase, units, f, s.key);
+      if (up.valid && up.strings <= layout.strings) return { panels: full, strings: up.strings };
     }
     return { panels: count, strings: layout.strings };
   }

@@ -33,7 +33,7 @@ describe("energy-aware minimum-string panel rounding", () => {
     expect(panelsFor(10 * DEFAULT_FORMULAS.panelW / 1000 * DEFAULT_FORMULAS.sun, inv, DEFAULT_FORMULAS)).toEqual({ panels: 9, strings: 1 });
   });
   it("never clamps below 90% of the exact requirement even if the rounded count suggests 90%", () => {
-    expect(panelsFor(10.01 * DEFAULT_FORMULAS.panelW / 1000 * DEFAULT_FORMULAS.sun, inv, DEFAULT_FORMULAS)).toEqual({ panels: 10, strings: 2 });
+    expect(panelsFor(10.01 * DEFAULT_FORMULAS.panelW / 1000 * DEFAULT_FORMULAS.sun, inv, DEFAULT_FORMULAS)).toEqual({ panels: 11, strings: 2 });
   });
   it("does not remove a panel unless it saves a string", () => {
     expect(feasiblePanels(8, inv, 1, DEFAULT_FORMULAS)).toEqual({ panels: 8, strings: 1 });

@@ -19,7 +19,7 @@ describe("bot/app minimum-string panel rounding parity", () => {
     const cases: [Formulas, InvPick, number, number, number, number][] = [
       [DEFAULT_FORMULAS, inv, 9.21, 0, 9, 1],
       [DEFAULT_FORMULAS, inv, 10, 0, 9, 1],
-      [DEFAULT_FORMULAS, inv, 10.01, 0, 10, 2],
+      [DEFAULT_FORMULAS, inv, 10.01, 0, 11, 2],
       [DEFAULT_FORMULAS, inv, 10.5, 0, 11, 2],
       [f, inv, 8.88, 0, 8, 1],
       [f, inv, 8.9, 0, 10, 2],
