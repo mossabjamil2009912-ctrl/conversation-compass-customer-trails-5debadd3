@@ -44,7 +44,9 @@ export const Route = createFileRoute("/api/public/bot-catalog")({
           } else {
             if (r.price != null) prices[r.key] = Number(r.price);
             if (Array.isArray(r.auto_rules) && r.auto_rules.length) autoRules[r.key] = r.auto_rules;
-            items[r.key] = { name: r.name, unit: r.unit, price: r.price == null ? null : Number(r.price), category: r.category, label: r.label, specs: r.specs };
+            const ar = r.auto_rules as { base_qty?: unknown } | null;
+            const base_qty = ar && !Array.isArray(ar) && Number(ar.base_qty) > 0 ? Number(ar.base_qty) : undefined;
+            items[r.key] = { name: r.name, unit: r.unit, price: r.price == null ? null : Number(r.price), category: r.category, label: r.label, specs: r.specs, base_qty };
           }
         }
         const st = stR.data;
