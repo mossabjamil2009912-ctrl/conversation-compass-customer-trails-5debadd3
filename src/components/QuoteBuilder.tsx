@@ -139,13 +139,18 @@ export const RES_MAX_DAILY = 106.9;
 const resMax = () => Math.max(...F.resRanges.flat());
 export const DEFAULT_KWH_PRICE = 290;
 const E = 0.0001;
+export const RES_MIN_COVER = 0.9;
 // resNearest: closest range; 8/12 kW never below the need; equal distances are all returned (bot tie buttons).
 export const resOptions = (need: number): Preset[] => {
   let best: number | null = null;
   let out: Preset[] = [];
+  const big = (p: Preset) => /^إنفرتر (8|12) /.test(p.group);
+  const smallMax = Math.max(0, ...RES_LIST.flatMap((p, i) => (big(p) ? [] : F.resRanges[i] ?? [])));
   RES_LIST.forEach((p, i) => {
     for (const range of F.resRanges[i] ?? []) {
-      if (/^إنفرتر (8|12) /.test(p.group) && range < need - E) continue;
+      // 8/12 kW: allowed down to 90% coverage (e.g. 9 panels on one string); smaller inverters never once the need exceeds their largest range.
+      if (big(p) && range < need * RES_MIN_COVER - E) continue;
+      if (!big(p) && need > smallMax + E) continue;
       const d = Math.abs(range - need);
       if (best === null || d < best - E) { best = d; out = [p]; }
       else if (Math.abs(d - best) <= E && !out.includes(p)) out.push(p);

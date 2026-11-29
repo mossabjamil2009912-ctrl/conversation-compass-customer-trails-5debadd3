@@ -15,7 +15,7 @@ describe("residential bill — bot resNearest on Excel ranges", () => {
     expect(titles(optionsForResBill(130000, 250))[0]).toContain("6 ألواح"); 
   });
   it("tie returns both systems (range 2.5): 21,750 at 290 → 2.5", () => expect(optionsForResBill(21750)).toHaveLength(2));
-  it("8 kW never below need: 32 kWh/day → 8 kW 9 panels (35.6)", () => expect(titles(optionsForResBill(32 * 26 * 290))[0]).toContain("9 ألواح"));
+  it("8 kW down to 90% coverage: 32 kWh/day → 8 kW 8 panels (31.7)", () => expect(titles(optionsForResBill(32 * 26 * 290))[0]).toContain("8 ألواح"));
   it("above 106.9 → commercial", () => expect(optionsForResBill(110 * 26 * 290).every((p) => p.type === "com")).toBe(true));
 });
 
