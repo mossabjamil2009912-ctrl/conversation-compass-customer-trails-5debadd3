@@ -6,7 +6,8 @@ export const loginAccess = createServerFn({ method: "POST" })
   .handler(async ({ data }) => {
     const { passwordMatches, quoteSession } = await import("./quote-access.server");
     const expected = data.mode === "admin" ? process.env["DASHBOARD_PASSWORD"] : process.env["QUOTE_USER_PASSWORD"];
-    if (!passwordMatches(data.password, expected)) throw new Error("كلمة المرور غير صحيحة");
+    // User mode needs no password (owner's choice); admin stays protected.
+    if (data.mode === "admin" && !passwordMatches(data.password, expected)) throw new Error("كلمة المرور غير صحيحة");
     const session = await quoteSession(process.env["QUOTE_SESSION_SECRET"]);
     await session.clear();
     await session.update({ mode: data.mode, quoteIds: [] });
