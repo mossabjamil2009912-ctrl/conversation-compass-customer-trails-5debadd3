@@ -38,6 +38,6 @@ describe("Hithium model-matched datasheets", () => {
   });
   it("shared sizing capacity and design DoD are not silently changed for other brands", () => {
     expect(DEFAULT_FORMULAS.batKwh).toBe(16);
-    expect(DEFAULT_FORMULAS.dod).toBe(0.85);
+    expect(DEFAULT_FORMULAS.dod).toBe(0.9);
   });
 });

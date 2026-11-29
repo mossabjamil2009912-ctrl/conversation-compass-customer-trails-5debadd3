@@ -33,17 +33,16 @@ export function lvChoices<T extends It>(lines: It[], items: T[], sizes?: LvSize[
 
 // Battery size for 8–20 kW Low Voltage systems (user rule): nominal capacity C = night kWh ÷ DoD,
 // n16 = ⌈C/16⌉, n5 = ⌈C/5.12⌉, surplus16 = n16×16 − C.
-// n5 > LV_MAX_SMALL → 16 kWh only · surplus16 ≥ LV_BIG_SURPLUS → 5.12 kWh only · otherwise both (default = smaller surplus).
+// n5 > LV_MAX_SMALL → 16 kWh only · otherwise both sizes are offered (user rule: 16 kWh is never hidden when it fits; default = smaller surplus).
 // Ported to the n8n State Machine as ACTES_LVSIZES — change both together.
 export type LvSize = 5 | 16;
 export const LV_SIZE_KWH: Record<LvSize, number> = { 5: 5.12, 16: 16 };
 export const LV_SIZE_OF: Record<LvBatOpt, LvSize> = { h16: 16, f16: 16, uf: 5, fp: 5 };
-export const LV_MAX_SMALL = 5, LV_BIG_SURPLUS = 6;
+export const LV_MAX_SMALL = 5;
 export function lvBatSizes(nightKwh: number, dod: number): { sizes: LvSize[]; def: LvSize; count: Record<LvSize, number> } {
   const c = nightKwh / (dod > 0 ? dod : 1);
   const n16 = Math.max(1, Math.ceil(c / 16 - 1e-9)), n5 = Math.max(1, Math.ceil(c / 5.12 - 1e-9));
   const s16 = n16 * 16 - c, s5 = n5 * 5.12 - c, count = { 5: n5, 16: n16 };
   if (n5 > LV_MAX_SMALL) return { sizes: [16], def: 16, count };
-  if (s16 >= LV_BIG_SURPLUS - 1e-9) return { sizes: [5], def: 5, count };
   return { sizes: [5, 16], def: s16 <= s5 ? 16 : 5, count };
 }

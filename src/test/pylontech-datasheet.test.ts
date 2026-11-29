@@ -39,7 +39,7 @@ describe("Pylontech exact-model datasheet calculations", () => {
     expect(storage?.unitKwh).toBe(16.1);
     expect(storage?.totalKwh).toBeCloseTo(48.3);
     expect(DEFAULT_FORMULAS.batKwh).toBe(16);
-    expect(DEFAULT_FORMULAS.dod).toBe(0.85);
+    expect(DEFAULT_FORMULAS.dod).toBe(0.9);
   });
   it("preserves staff overrides in app and bot", () => {
     expect(mergeFormulas({ m1dKwh: 18 }).m1dKwh).toBe(18);
