@@ -443,6 +443,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   const [dnPicked, setDnPicked] = useState(false);
   const [go, setGo] = useState(0);
   const [presetTitle, setPresetTitle] = useState("");
+  const [batDone, setBatDone] = useState(false); // user mode: quote shows only after the battery / storage step
   const formRef = useRef<HTMLFormElement>(null);
   useEffect(() => { if (go) formRef.current?.requestSubmit(); }, [go]);
   const [invs, setInvs] = useState<InvChoice[] | null>(null);
@@ -638,7 +639,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     setEq(null);
     loadPreset({ type: eq.type, group: `${p.kw} كيلو`, title: `${p.units > 1 ? `${p.units}× ` : ""}${p.kw} كيلو`, items: sys });
   };
-  const clearResult = () => { setLines({}); setPresetTitle(""); setHvBase(null); };
+  const clearResult = () => { setLines({}); setPresetTitle(""); setHvBase(null); setBatDone(false); };
   function loadPreset(p0: Preset) {
     const ed = F.mode === "ranges" ? F.presetItems[p0.title] : undefined; // edits apply only when ranges is the active (✓) system
     const p: Preset = ed ? (({ lines: _l, ...r }) => ({ ...r, items: ed }))(p0) : p0;
@@ -656,7 +657,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     setQuoteType(t); setDismissed(new Set());
     setHvBase(hvCapacity(full, items as EqItem[]) > 0 ? full : null); setStorage("h112s"); setStGroup("bat");
     setLines(Object.fromEntries(full.map((l) => [l.key, l])));
-    setShowHist(false); setPresetTitle(p0.title);
+    setShowHist(false); setPresetTitle(p0.title); setBatDone(false);
     void generate(full);
   }
   const pickStorage = (c: StorageChoice) => {
@@ -863,26 +864,26 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
         )}
         {lvBat && (
           <div className="rounded-xl border border-primary/30 bg-card p-2">
-            <div className="mb-1 text-xs font-bold">اختر نوع البطارية:</div>
+            <div className={userMode ? "mb-2 text-center text-sm font-bold" : "mb-1 text-xs font-bold"}>اختر نوع البطارية:</div>
             <div className="flex flex-wrap gap-1">
               {lvBat.opts.map((o) => (
-                <button key={o} type="button" onClick={() => pickLvBat(o)} aria-pressed={lvBat.current === o} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${lvBat.current === o ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{lvBat.current === o ? "✓ " : ""}{LV_BAT_LABELS[o]}</button>
+                <button key={o} type="button" onClick={() => { pickLvBat(o); setBatDone(true); }} aria-pressed={lvBat.current === o} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${lvBat.current === o ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{lvBat.current === o ? "✓ " : ""}{LV_BAT_LABELS[o]}</button>
               ))}
             </div>
           </div>
         )}
         {hvBase && (
           <div className="rounded-xl border border-primary/30 bg-card p-2">
-            <div className="mb-1 text-xs font-bold">اختر نظام تخزين الطاقة:</div>
+            <div className={userMode ? "mb-2 text-center text-sm font-bold" : "mb-1 text-xs font-bold"}>اختر نظام تخزين الطاقة:</div>
             {(() => { const cap = nightNeed ?? hvCapacity(hvBase, items as EqItem[]); const groups = STORAGE_GROUPS.map((g) => ({ ...g, opts: g.opts.filter((c) => storageAvailable(c, cap)) })).filter((g) => g.opts.length); const cur = groups.find((g) => g.g === stGroup) ?? groups[0]; return (<>
             <div className="flex flex-wrap gap-1">
               {groups.map((g) => (
-                <button key={g.g} type="button" onClick={() => { setStGroup(g.g); if (g.opts.length === 1 || g.g === "bat") pickStorage(g.opts[0]!); }} aria-pressed={cur?.g === g.g} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${cur?.g === g.g ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{cur?.g === g.g ? "✓ " : ""}{g.label}</button>
+                <button key={g.g} type="button" onClick={() => { setStGroup(g.g); if (g.opts.length === 1 || g.g === "bat") { pickStorage(g.opts[0]!); setBatDone(true); } }} aria-pressed={cur?.g === g.g} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${cur?.g === g.g ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{cur?.g === g.g ? "✓ " : ""}{g.label}</button>
               ))}
             </div>
             {cur && cur.g !== "bat" && <div className="mt-1 flex flex-wrap gap-1 border-t pt-1">
               {cur.opts.map((c) => (
-                <button key={c} type="button" onClick={() => pickStorage(c)} aria-pressed={storage === c} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${storage === c ? "border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}>{storage === c ? "✓ " : ""}{STORAGE_LABELS[c]}</button>
+                <button key={c} type="button" onClick={() => { pickStorage(c); setBatDone(true); }} aria-pressed={storage === c} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${storage === c ? "border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}>{storage === c ? "✓ " : ""}{STORAGE_LABELS[c]}</button>
               ))}
             </div>}
             </>); })()}
@@ -940,7 +941,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
         </>}
       </section>
 
-      {(!userMode || (path && dnPicked && chosen.length > 0)) && <aside className="flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
+      {(!userMode || (path && dnPicked && chosen.length > 0 && (batDone || (!lvBat && !hvBase)))) && <aside className="flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
         {!userMode && <select value={custId ?? ""} onChange={(e) => pickCustomer(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs">
           <option value="">— العميل: جديد / بدون —</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone} {c.name ? `(${c.phone})` : ""}</option>)}
