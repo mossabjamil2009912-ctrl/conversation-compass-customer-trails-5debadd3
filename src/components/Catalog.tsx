@@ -1,3 +1,4 @@
+import { baseQtyOf } from "@/lib/extra-bundles";
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -207,6 +208,8 @@ function EditCard({ r, pw, onClose, onSaved }: { r: Row; pw: string; onClose: ()
   const [name, setName] = useState(r.name);
   const [price, setPrice] = useState(r.price == null ? "" : String(r.price));
   const [unit, setUnit] = useState(r.unit ?? "");
+  const hasBase = r.category === "grounding" || r.category === "lightning";
+  const [baseQty, setBaseQty] = useState(String(baseQtyOf(r)));
   const [pdf, setPdf] = useState(r.pdf_url ?? "");
   const [active, setActive] = useState(r.active);
   const [specs, setSpecs] = useState<string[]>(specsOf(r));
@@ -216,7 +219,7 @@ function EditCard({ r, pw, onClose, onSaved }: { r: Row; pw: string; onClose: ()
   async function submit() {
     setBusy(true); setMsg("");
     try {
-      await save({ data: { pw, key: r.key, name, unit: unit || null, price: price === "" ? null : Number(price), pdf_url: pdf, active, specs: specs.map((s) => s.trim()).filter(Boolean) } });
+      await save({ data: { pw, key: r.key, name, unit: unit || null, price: price === "" ? null : Number(price), pdf_url: pdf, active, specs: specs.map((s) => s.trim()).filter(Boolean), ...(hasBase && Number(baseQty) > 0 ? { base_qty: Number(baseQty) } : {}) } });
       onSaved();
     } catch (e) { setMsg(e instanceof Error ? e.message : "خطأ"); setBusy(false); }
   }
@@ -244,6 +247,9 @@ function EditCard({ r, pw, onClose, onSaved }: { r: Row; pw: string; onClose: ()
               <label className="flex-1 text-xs text-muted-foreground">الوحدة
                 <input value={unit} onChange={(e) => setUnit(e.target.value)} className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground" />
               </label>
+              {hasBase && <label className="flex-1 text-xs text-muted-foreground">الكمية (لإنفرتر واحد)
+                <input type="number" min="0" step="1" value={baseQty} onChange={(e) => setBaseQty(e.target.value)} className="mt-1 w-full rounded-md border bg-background px-2 py-1.5 text-sm text-foreground" />
+              </label>}
             </div>
           ) : (
             <label className="block text-xs text-muted-foreground"><FileText className="inline h-3.5 w-3.5" /> رابط PDF

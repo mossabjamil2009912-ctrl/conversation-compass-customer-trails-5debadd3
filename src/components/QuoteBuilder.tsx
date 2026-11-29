@@ -13,6 +13,7 @@ import { EquationDetails } from "@/components/EquationDetails";
 import { inverterOptions, inverterOptionsForLoad, buildSystem, groupBySize, brandOf, BRAND_LABEL, type InvPick } from "@/lib/sizing";
 import { lvChoices, lvCatalogItem, lvBatOf, lvBatSizes, LV_BAT_LABELS, LV_SIZE_OF, type LvBatOpt } from "@/lib/lv-battery";
 import { applyStorage, hvCapacity, storageAvailable, STORAGE_LABELS, STORAGE_GROUPS, type StorageChoice, type StorageGroup } from "@/lib/storage";
+import { extraBundles, isExtraKey, MOUNT_PREFIX, offersExtras, type ExtraSel } from "@/lib/extra-bundles";
 import logoClean from "@/assets/actes-logo-clean.png";
 import { Button } from "@/components/ui/button";
 
@@ -448,7 +449,9 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   const [dnPicked, setDnPicked] = useState(false);
   const [go, setGo] = useState(0);
   const [presetTitle, setPresetTitle] = useState("");
-  const [batDone, setBatDone] = useState(false); // user mode: quote shows only after the battery / storage step
+  const [batDone, setBatDone] = useState(false);
+  const [extrasDone, setExtrasDone] = useState(false); // user mode: grounding / lightning / mounts step answered
+  const [extraSel, setExtraSel] = useState<ExtraSel>({ gnd: false, lp: false, mount: null }); // user mode: quote shows only after the battery / storage step
   const formRef = useRef<HTMLFormElement>(null);
   const [valOk, setValOk] = useState(false); // user mode: value entered → next step (day/night)
   const [dnLate, setDnLate] = useState(false); // user mode: equation-sized system → day/night comes after the inverter
@@ -652,7 +655,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     setLastEq(eq); setEq(null);
     loadPreset({ type: eq.type, group: `${p.kw} كيلو`, title: `${p.units > 1 ? `${p.units}× ` : ""}${p.kw} كيلو`, items: sys });
   };
-  const clearResult = () => { setLines({}); setPresetTitle(""); setHvBase(null); setBatDone(false); };
+  const clearResult = () => { setLines({}); setPresetTitle(""); setHvBase(null); setBatDone(false); setExtrasDone(false); setExtraSel({ gnd: false, lp: false, mount: null }); };
   function loadPreset(p0: Preset) {
     const ed = F.mode === "ranges" ? F.presetItems[p0.title] : undefined; // edits apply only when ranges is the active (✓) system
     const p: Preset = ed ? (({ lines: _l, ...r }) => ({ ...r, items: ed }))(p0) : p0;
@@ -706,13 +709,26 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   };
 
   // User mode wizard (bot order): type → (method) → value → day/night → (voltage) → max load / pick inverter → battery/storage → quote.
-  const uQuote = userMode && !!path && dnPicked && chosen.length > 0 && (batDone || (!lvBat && !hvBase));
-  const uBat = userMode && !uQuote && chosen.length > 0 && !!(lvBat || hvBase);
+  const hasExtras = offersExtras(chosen);
+  const pastBat = userMode && !!path && dnPicked && chosen.length > 0 && (batDone || (!lvBat && !hvBase));
+  const uQuote = pastBat && (extrasDone || !hasExtras);
+  const uExtra = pastBat && !uQuote;
+  const uBat = userMode && !pastBat && chosen.length > 0 && !!(lvBat || hvBase);
+  const mountItems = items.filter((r) => r.key.startsWith(MOUNT_PREFIX));
+  const applyExtras = (sel: ExtraSel, show: boolean) => {
+    const base = Object.values(lines).filter((l) => !isExtraKey(l.key, items));
+    const nInv = base.reduce((n, l) => n + (/^INV_/.test(l.key) ? l.qty : 0), 0);
+    const nPan = base.reduce((n, l) => n + (catOfKey(l.key) === "panels" ? l.qty : 0), 0);
+    const next = [...base, ...extraBundles(sel, nInv, nPan, items)];
+    setExtraSel(sel); setLines(Object.fromEntries(next.map((l) => [l.key, l])));
+    if (show) void generate(next);
+  };
   const [shownOnce, setShownOnce] = useState(false);
   const uBack = () => {
     setMsg(null);
-    if (uQuote || uBat) {
-      if (uQuote && (lvBat || hvBase)) return setBatDone(false);
+    if (uQuote || uBat || uExtra) {
+      if (uQuote && hasExtras) { applyExtras({ gnd: false, lp: false, mount: null }, false); return setExtrasDone(false); }
+      if (uExtra || (uQuote && (lvBat || hvBase))) return setBatDone(false);
       clearResult();
       if (lastEq && dnLate) { setDnPicked(false); setEq(lastEq); setBrandPick(null); return; }
       if (lastEq) { setEq(lastEq); setBrandPick(null); return; }
@@ -734,7 +750,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     setPath(null); setComM(null); setDaily("");
   };
   const startOver = () => {
-    setShownOnce(false); setMsg(null); clearResult(); setBatDone(false); setPendPick(null);
+    setShownOnce(false); setMsg(null); clearResult(); setBatDone(false); setPendPick(null); setExtrasDone(false); setExtraSel({ gnd: false, lp: false, mount: null });
     setEq(null); setBrandPick(null); setBrandSel(null); setLoadOpts(null); setInvMode(null); setVolt(null);
     setInvs(null); setInvKw(null); setDnPicked(false); setDnLate(false); setValOk(false);
     setPath(null); setComM(null); setDaily("");
@@ -960,6 +976,24 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
               ))}
             </div>}
             </>); })()}
+          </div>
+        )}
+        {hasExtras && (!userMode || uExtra) && (
+          <div className="rounded-xl border border-primary/30 bg-card p-2">
+            <div className={userMode ? "mb-2 text-center text-sm font-bold" : "mb-1 text-xs font-bold"}>هل تريد إضافة هذه البنود إلى عرض السعر؟</div>
+            <div className={userMode ? "flex flex-col gap-2" : "flex flex-wrap gap-1"}>
+              {([["gnd", "بند التأريض"], ["lp", "بند مانعات الصواعق"]] as const).map(([k, label]) => (
+                <button key={k} type="button" aria-pressed={extraSel[k]} onClick={() => applyExtras({ ...extraSel, [k]: !extraSel[k] }, !userMode)} className={`rounded-lg border px-3 ${userMode ? "py-3 text-sm" : "py-1 text-xs"} font-semibold ${extraSel[k] ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{extraSel[k] ? "✓ " : ""}{label}</button>
+              ))}
+              {mountItems.length > 0 && <button type="button" aria-pressed={!!extraSel.mount} onClick={() => applyExtras({ ...extraSel, mount: extraSel.mount ? null : mountItems[0]!.key }, !userMode)} className={`rounded-lg border px-3 ${userMode ? "py-3 text-sm" : "py-1 text-xs"} font-semibold ${extraSel.mount ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{extraSel.mount ? "✓ " : ""}بند قواعد الألواح</button>}
+            </div>
+            {extraSel.mount && <div className="mt-2 flex flex-col gap-1 border-t pt-2">
+              <div className="text-center text-xs font-bold">اختر نوع القاعدة (السعر للوح الواحد):</div>
+              {mountItems.map((r) => (
+                <button key={r.key} type="button" aria-pressed={extraSel.mount === r.key} onClick={() => applyExtras({ ...extraSel, mount: r.key }, !userMode)} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${extraSel.mount === r.key ? "border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}>{extraSel.mount === r.key ? "✓ " : ""}{r.name} — {usd(Number(r.price ?? 0))}</button>
+              ))}
+            </div>}
+            {userMode && <button type="button" onClick={() => { setExtrasDone(true); void generate(); }} disabled={busy} className="mt-3 w-full rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">متابعة</button>}
           </div>
         )}
         {!userMode && <>

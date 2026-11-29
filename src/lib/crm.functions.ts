@@ -390,13 +390,14 @@ export const saveCatalogItem = createServerFn({ method: "POST" })
     pdf_url: z.string().url().max(1000).or(z.string().regex(/^\/[^\s]*$/).max(1000)).nullable().or(z.literal("").transform(() => null)),
     active: z.boolean(),
     specs: z.array(z.string().max(1000)).max(200).optional(),
+    base_qty: z.number().positive().max(100000).optional(),
   }).parse(d))
   .handler(async ({ data }) => {
     check(data.pw);
     const { supabaseAdmin } = await import("@/lib/db.server");
-    const { pw: _pw, key, specs, ...rest } = data;
+    const { pw: _pw, key, specs, base_qty, ...rest } = data;
     const { error } = await supabaseAdmin.from("catalog_items")
-      .update({ ...rest, ...(specs ? { specs } : {}), updated_at: new Date().toISOString() }).eq("key", key);
+      .update({ ...rest, ...(specs ? { specs } : {}), ...(base_qty ? { auto_rules: { base_qty } } : {}), updated_at: new Date().toISOString() }).eq("key", key);
     if (error) throw new Error(error.message);
     return { ok: true };
   });
