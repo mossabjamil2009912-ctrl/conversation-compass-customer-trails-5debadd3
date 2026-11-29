@@ -446,6 +446,8 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   const [batDone, setBatDone] = useState(false); // user mode: quote shows only after the battery / storage step
   const formRef = useRef<HTMLFormElement>(null);
   const [valOk, setValOk] = useState(false); // user mode: value entered → next step (day/night)
+  const [dnLate, setDnLate] = useState(false); // user mode: equation-sized system → day/night comes after the inverter
+  const [pendPick, setPendPick] = useState<InvPick | null>(null); // inverter waiting for the day/night answer
   const [invMode, setInvMode] = useState<"load" | "pick" | null>(null); // user mode: bot sz_mode_ask (max load or pick inverter)
   useEffect(() => { if (go) formRef.current?.requestSubmit(); }, [go]);
   const [invs, setInvs] = useState<InvChoice[] | null>(null);
@@ -635,10 +637,13 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   };
   // Only the recommended system → load it straight away (no independence step).
   const showTiers = (t0: Tiers | null) => { const nd = Number(daily) > 0 ? dailyNeed(path ?? "res", comM ?? "bill", Number(daily), kwhPrice) : undefined; setNightNeed(nd ? (nd * F.night[dn]) / 100 : null); const t = tiersDayNight(t0, dn, nd); setTiers(null); if (t) loadPreset(t.rec); };
-  const pickInv = (p: InvPick) => {
+  const pickInv = (p: InvPick, dv: DayNight = dn) => {
     if (!eq) return;
-    const sys = buildSystem(eq.template, items as EqItem[], eq.need, F.night[dn], p);
-    setNightNeed((eq.need * F.night[dn]) / 100); setEqNeed(eq.need);
+    // User mode: day/night is asked after the inverter, right before battery/storage.
+    if (userMode && dnLate && !dnPicked && dv === dn && !pendPick) { setPendPick(p); return; }
+    setPendPick(null);
+    const sys = buildSystem(eq.template, items as EqItem[], eq.need, F.night[dv], p);
+    setNightNeed((eq.need * F.night[dv]) / 100); setEqNeed(eq.need);
     setLastEq(eq); setEq(null);
     loadPreset({ type: eq.type, group: `${p.kw} كيلو`, title: `${p.units > 1 ? `${p.units}× ` : ""}${p.kw} كيلو`, items: sys });
   };
@@ -703,16 +708,18 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     if (uQuote || uBat) {
       if (uQuote && (lvBat || hvBase)) return setBatDone(false);
       clearResult();
+      if (lastEq && dnLate) { setDnPicked(false); setEq(lastEq); setBrandPick(null); return; }
       if (lastEq) { setEq(lastEq); setBrandPick(null); return; }
       setDnPicked(false); return;
     }
+    if (pendPick) { setPendPick(null); return; }
     if (eq) {
       if (brandPick) return setBrandPick(null);
       if (brandSel) return setBrandSel(null);
       if (loadOpts) return setLoadOpts(null);
       if (invMode) return setInvMode(null);
       if (eq.type === "com" && volt) return setVolt(null);
-      setEq(null); setDnPicked(false); return;
+      setEq(null); setDnPicked(false); if (dnLate) { setDnLate(false); setValOk(false); } return;
     }
     if (invs) { if (invKw) return setInvKw(null); setInvs(null); setDnPicked(false); return; }
     if (dnPicked) return setDnPicked(false);
@@ -790,10 +797,10 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
               <button key={v} type="button" onClick={() => setDn(v)} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${dn === v ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>{label}</button>
             ))}
             {(path === "res" || (path === "com" && comM)) && (
-              <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const n = Number(daily); if (!(n > 0)) return; setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); setEq(null); const rec0 = opts[0]; if (rec0 && F.mode === "eq" && eqEligible(rec0)) { setTiers(null); setInvs(null); setLoadKw(""); setVolt(null); setLoadOpts(null); setBrandSel(null); setBrandPick(null); setInvMode(null); setLastEq(null); return setEq({ need: dailyNeed(path ?? "res", comM ?? "bill", n, kwhPrice), three: path === "com" || templateOf(rec0).some(([k]) => /_3P/.test(k)), template: templateOf(rec0), type: path === "com" ? "com" : rec0.type ?? "res" }); } const ic = F.mode === "eq" ? inverterChoices(opts) : []; if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className={userMode ? (dnPicked ? "hidden" : "flex flex-col gap-3") : "flex items-center gap-1"}>
+              <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const n = Number(daily); if (!(n > 0)) return; setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); setEq(null); const rec0 = opts[0]; if (rec0 && F.mode === "eq" && eqEligible(rec0)) { setTiers(null); setInvs(null); setLoadKw(""); setVolt(null); setLoadOpts(null); setBrandSel(null); setBrandPick(null); setInvMode(null); setLastEq(null); return setEq({ need: dailyNeed(path ?? "res", comM ?? "bill", n, kwhPrice), three: path === "com" || templateOf(rec0).some(([k]) => /_3P/.test(k)), template: templateOf(rec0), type: path === "com" ? "com" : rec0.type ?? "res" }); } const ic = F.mode === "eq" ? inverterChoices(opts) : []; if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className={userMode ? (dnPicked || (dnLate && valOk) ? "hidden" : "flex flex-col gap-3") : "flex items-center gap-1"}>
                 {userMode && !valOk && <div className="text-sm font-bold">{path === "res" || comM === "bill" ? "كم تدفع الفاتورة الشهرية بالريال اليمني؟" : comM === "kwh" ? "كم استهلاكك الشهري بالكيلووات؟" : "كم لتر ديزل تستهلك شهرياً؟"}</div>}
                 {!(userMode && valOk) && <input autoFocus value={daily} onChange={(e) => { setDaily(e.target.value.replace(/[^\d.]/g, "")); if (userMode) { setDnPicked(false); clearResult(); setEq(null); setInvs(null); } }} inputMode="decimal" placeholder={path === "res" || comM === "bill" ? "الفاتورة الشهرية (ريال)" : comM === "kwh" ? "الاستهلاك الشهري (كيلووات)" : "الديزل الشهري (لتر)"} className={userMode ? "h-14 w-full rounded-lg border bg-card px-3 text-center text-base" : "w-40 rounded-lg border bg-card px-2 py-1.5 text-xs"} />}
-                {userMode && !valOk && <Button type="button" disabled={!(Number(daily) > 0)} onClick={() => setValOk(true)} className="h-12 text-base font-bold">متابعة</Button>}
+                {userMode && !valOk && <Button type="button" disabled={!(Number(daily) > 0)} onClick={() => { setValOk(true); const n = Number(daily); const o = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); const late = !!o[0] && F.mode === "eq" && eqEligible(o[0]); setDnLate(late); setPendPick(null); if (late) setGo((g) => g + 1); }} className="h-12 text-base font-bold">متابعة</Button>}
                 {userMode ? valOk && <>
                   <div className="text-sm font-bold">متى تستخدم الكهرباء أكثر؟</div>
                   <div className="text-xs text-muted-foreground">اختر النسبة الأقرب لاستخدامك بين النهار والليل (إذا استخدامك بالليل أكثر، نقترح لك منظومة ببطاريات أكبر)</div>
@@ -813,7 +820,16 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
                 <button type="button" onClick={() => setKwhEdit(null)} className="rounded-lg bg-muted px-2 py-1">إلغاء</button></>}
           </div>
         </div>
-        {eq && (
+        {userMode && pendPick && !dnPicked && (
+          <div className="flex flex-col gap-3 text-center">
+            <div className="text-sm font-bold">متى تستخدم الكهرباء أكثر؟</div>
+            <div className="text-xs text-muted-foreground">اختر النسبة الأقرب لاستخدامك بين النهار والليل (إذا استخدامك بالليل أكثر، نقترح لك منظومة ببطاريات أكبر)</div>
+            <div className="grid gap-2">{([[30, "☀️ نهار 70٪ / ليل 30٪"], [50, "⚖️ نهار 50٪ / ليل 50٪"], [70, "🌙 نهار 30٪ / ليل 70٪"]] as const).filter(([v]) => !(eq?.type !== "com" && v === 30)).map(([v, label]) => (
+              <Button key={v} type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => { setDn(v); setDnPicked(true); pickInv(pendPick, v); }}>{label}</Button>
+            ))}</div>
+          </div>
+        )}
+        {eq && !(userMode && pendPick) && (
           <div className="space-y-2 rounded-xl border bg-muted/30 p-2">
             <div className="text-xs text-muted-foreground">الاحتياج اليومي: {eq.need.toFixed(1)} كيلووات ساعة</div>
             {eq.type === "com" && (!userMode || !volt) && (
