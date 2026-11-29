@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { Sun, Users, GraduationCap, Star, MapPin, X, Check, Upload, Search, Briefcase, ChevronLeft } from "lucide-react";
@@ -84,6 +84,10 @@ function QuoteFlow() {
   const [amount, setAmount] = useState("");
   const [night, setNight] = useState<DayNight>(50);
   const [pick, setPick] = useState("");
+  // Bot order after day/night: inverter (max load or pick) → battery/storage → system.
+  const [invMode, setInvMode] = useState<"load" | "pick" | null>(null);
+  const [inv, setInv] = useState("");
+  const [bat, setBat] = useState("");
   const [reports, setReports] = useState<("pvsyst" | "sld")[]>([]);
   const [c, setC] = useState({ name: "", phone: "", city: "" });
   const [busy, setBusy] = useState(false);
@@ -92,12 +96,17 @@ function QuoteFlow() {
   const tiers = useMemo(() => (v > 0 ? tiersDayNight(tieredOptions(path, path === "res" ? "bill" : method, v, price), night, dailyNeed(path, path === "res" ? "bill" : method, v, price)) : null), [path, method, v, price, night]);
   const opts = tiers ? ([["أقل", tiers.low], ["الموصى بها", tiers.rec], ["أكبر", tiers.high]] as const).filter((x) => x[1]) : [];
   const unit = path === "res" || method === "bill" ? "ريال يمني شهرياً" : method === "kwh" ? "كيلو وات شهرياً" : "لتر ديزل شهرياً";
-  const reset = () => { setStep(0); setAmount(""); setPick(""); setReports([]); setNight(50); };
+  const recKw = Number(tiers?.rec?.title.match(/(\d+(?:\.\d+)?)\s*(?:كيلو|kW|K)/i)?.[1] ?? 0);
+  const askInv = path === "com" || recKw >= 8; // small ready-made home systems go straight to the battery, like the bot
+  const invSizes = path === "res" ? [8, 12, 16, 20] : [8, 12, 16, 20, 30, 50, 80, 100, 125];
+  const bats = path === "res" || (inv && Number(inv) <= 20) || (invMode === "load" && Number(inv) <= 20) ? ["Hithium 16kWh", "Fidus 16kWh", "UF5000 5.12kWh", "Fidus Pro 5.12kWh"] : ["بطاريات جهد عالي (HV)", "كابينة تخزين", "رف بطاريات"];
+  const reset = () => { setStep(0); setAmount(""); setPick(""); setReports([]); setNight(50); setInvMode(null); setInv(""); setBat(""); };
+  const sysText = `${pick}${askInv && inv ? ` | ${invMode === "load" ? `أقصى حمل تشغيلي: ${inv} kW` : `الإنفرتر: ${inv} كيلو`}` : ""}${bat ? ` | التخزين: ${bat}` : ""}`;
 
-  if (step === 5) return <Done t="تم استلام طلب عرض السعر، سيتواصل معك فريق أكتس عبر واتساب قريباً." onBack={reset} />;
+  if (step === 7) return <Done t="تم استلام طلب عرض السعر، سيتواصل معك فريق أكتس عبر واتساب قريباً." onBack={reset} />;
   return (
     <div className="space-y-4">
-      <div className="flex gap-1">{[0, 1, 2, 3, 4].map((i) => <div key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-muted"}`} />)}</div>
+      <div className="flex gap-1">{[0, 1, 2, 3, 4, 5, 6].map((i) => <div key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? "bg-primary" : "bg-muted"}`} />)}</div>
       <div className="space-y-4 rounded-2xl border border-border bg-card p-4">
         {step === 0 && <>
           <h2 className="font-bold">نوع المنظومة</h2>
@@ -113,10 +122,22 @@ function QuoteFlow() {
         </>}
         {step === 2 && <>
           <h2 className="font-bold">كيف تتوزع ساعات استخدامك للكهرباء؟</h2>
-          <div className="grid gap-2">{([[50, "50% نهار / 50% ليل"], [30, "70% نهار / 30% ليل"], [70, "30% نهار / 70% ليل"]] as const).filter(([k]) => !(path === "res" && k === 30)).map(([k, l]) => <button key={k} onClick={() => { setNight(k); setStep(3); }} className={`rounded-xl border p-3 text-sm font-semibold ${night === k ? "border-primary" : "border-border"}`}>{l}</button>)}</div>
+          <div className="grid gap-2">{([[50, "50% نهار / 50% ليل"], [30, "70% نهار / 30% ليل"], [70, "30% نهار / 70% ليل"]] as const).filter(([k]) => !(path === "res" && k === 30)).map(([k, l]) => <button key={k} onClick={() => { setNight(k); setInvMode(null); setInv(""); setBat(""); setStep(3); }} className={`rounded-xl border p-3 text-sm font-semibold ${night === k ? "border-primary" : "border-border"}`}>{l}</button>)}</div>
           <button className="text-sm" onClick={() => setStep(1)}>رجوع</button>
         </>}
-        {step === 3 && <>
+        {step === 3 && (askInv ? <>
+          <h2 className="font-bold">كيف تحب نحدد الإنفرتر؟</h2>
+          <div className="grid grid-cols-2 gap-2">{([["load", "أقصى حمل تشغيلي"], ["pick", "اختر الإنفرتر بنفسك"]] as const).map(([k, l]) => <button key={k} onClick={() => { setInvMode(k); setInv(""); }} className={`rounded-xl border p-3 text-sm font-bold ${invMode === k ? "border-primary bg-primary/5" : "border-border"}`}>{l}</button>)}</div>
+          {invMode === "load" && <Field l="أقصى حمل تشغيلي (كيلووات)"><input className={inp} inputMode="decimal" value={inv} onChange={(e) => setInv(e.target.value.replace(/[^\d.]/g, ""))} placeholder="مثال 10" /></Field>}
+          {invMode === "pick" && <div className="grid grid-cols-3 gap-2">{invSizes.map((k) => <button key={k} onClick={() => setInv(String(k))} className={`rounded-xl border p-3 text-sm font-bold ${inv === String(k) ? "border-primary bg-primary/5" : "border-border"}`}>{k} كيلو</button>)}</div>}
+          <div className="flex justify-between"><button className="text-sm" onClick={() => setStep(2)}>رجوع</button><button className={btn} disabled={!(Number(inv) > 0)} onClick={() => setStep(4)}>التالي</button></div>
+        </> : <StepSkip go={() => setStep(4)} />)}
+        {step === 4 && <>
+          <h2 className="font-bold">{bats.length === 4 ? "اختر نوع البطارية" : "اختر نظام التخزين"}</h2>
+          <div className="grid gap-2">{bats.map((b) => <button key={b} onClick={() => { setBat(b); setStep(5); }} className={`rounded-xl border p-3 text-sm font-semibold ${bat === b ? "border-primary bg-primary/5" : "border-border"}`}>{b}</button>)}</div>
+          <button className="text-sm" onClick={() => setStep(askInv ? 3 : 2)}>رجوع</button>
+        </>}
+        {step === 5 && <>
           <h2 className="font-bold">المنظومات المناسبة لك</h2>
           {!opts.length && <p className="text-sm text-muted-foreground">لم نجد منظومة مناسبة لهذا الرقم، تحقق من المبلغ.</p>}
           <div className="grid gap-2">{opts.map(([l, p]) => <button key={p!.title} onClick={() => setPick(p!.title)} className={`rounded-xl border p-3 text-right ${pick === p!.title ? "border-primary bg-primary/5" : "border-border"}`}>
@@ -126,23 +147,28 @@ function QuoteFlow() {
           </button>)}</div>
           <div className="space-y-2"><p className="text-xs font-semibold text-muted-foreground">أطلب أيضاً (اختياري)</p>
             <div className="flex gap-2">{([["pvsyst", "تقرير PVsyst"], ["sld", "مخطط SLD"]] as const).map(([k, l]) => <button key={k} className={chip(reports.includes(k))} onClick={() => setReports((r) => r.includes(k) ? r.filter((x) => x !== k) : [...r, k])}>{l}</button>)}</div></div>
-          <div className="flex justify-between"><button className="text-sm" onClick={() => setStep(2)}>رجوع</button><button className={btn} disabled={!pick} onClick={() => setStep(4)}>التالي</button></div>
+          <div className="flex justify-between"><button className="text-sm" onClick={() => setStep(4)}>رجوع</button><button className={btn} disabled={!pick} onClick={() => setStep(6)}>التالي</button></div>
         </>}
-        {step === 4 && <>
+        {step === 6 && <>
           <h2 className="font-bold">بيانات التواصل</h2>
           <Field l="الاسم"><input className={inp} value={c.name} onChange={(e) => setC({ ...c, name: e.target.value })} /></Field>
           <Field l="رقم الواتساب *"><input className={inp} dir="ltr" inputMode="tel" value={c.phone} onChange={(e) => setC({ ...c, phone: e.target.value })} placeholder="967..." /></Field>
           <Field l="المدينة"><input className={inp} value={c.city} onChange={(e) => setC({ ...c, city: e.target.value })} /></Field>
           {err && <p className="text-sm text-destructive">{err}</p>}
-          <div className="flex justify-between"><button className="text-sm" onClick={() => setStep(3)}>رجوع</button>
+          <div className="flex justify-between"><button className="text-sm" onClick={() => setStep(5)}>رجوع</button>
             <button className={btn} disabled={busy || c.phone.replace(/\D/g, "").length < 6} onClick={async () => {
               setBusy(true); setErr("");
-              try { await submit({ data: { ...c, path, method: path === "res" ? "bill" : method, amount: v, night, system: pick, reports } }); setStep(5); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
+              try { await submit({ data: { ...c, path, method: path === "res" ? "bill" : method, amount: v, night, system: sysText.slice(0, 300), reports } }); setStep(7); } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
             }}>{busy ? "جارٍ الإرسال..." : "إرسال الطلب"}</button></div>
         </>}
       </div>
     </div>
   );
+}
+
+function StepSkip({ go }: { go: () => void }) {
+  useEffect(() => { go(); }, [go]);
+  return null;
 }
 
 // ---------- 2. Engineers directory ----------
