@@ -439,6 +439,12 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   const [comM, setComM] = useState<ComMethod | null>(null);
   const [tiers, setTiers] = useState<Tiers | null>(null);
   const [dn, setDn] = useState<DayNight>(50);
+  // User mode follows the bot: value → day/night → result; the day/night button runs the quote.
+  const [dnPicked, setDnPicked] = useState(false);
+  const [go, setGo] = useState(0);
+  const [presetTitle, setPresetTitle] = useState("");
+  const formRef = useRef<HTMLFormElement>(null);
+  useEffect(() => { if (go) formRef.current?.requestSubmit(); }, [go]);
   const [invs, setInvs] = useState<InvChoice[] | null>(null);
   const [invKw, setInvKw] = useState<InvChoice | null>(null);
   const [eq, setEq] = useState<{ need: number; three: boolean; template: [string, number][]; type: "res" | "com" } | null>(null);
@@ -632,6 +638,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     setEq(null);
     loadPreset({ type: eq.type, group: `${p.kw} كيلو`, title: `${p.units > 1 ? `${p.units}× ` : ""}${p.kw} كيلو`, items: sys });
   };
+  const clearResult = () => { setLines({}); setPresetTitle(""); setHvBase(null); };
   function loadPreset(p0: Preset) {
     const ed = F.mode === "ranges" ? F.presetItems[p0.title] : undefined; // edits apply only when ranges is the active (✓) system
     const p: Preset = ed ? (({ lines: _l, ...r }) => ({ ...r, items: ed }))(p0) : p0;
@@ -649,7 +656,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
     setQuoteType(t); setDismissed(new Set());
     setHvBase(hvCapacity(full, items as EqItem[]) > 0 ? full : null); setStorage("h112s"); setStGroup("bat");
     setLines(Object.fromEntries(full.map((l) => [l.key, l])));
-    setShowHist(false);
+    setShowHist(false); setPresetTitle(p0.title);
     void generate(full);
   }
   const pickStorage = (c: StorageChoice) => {
@@ -734,28 +741,35 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   }, []);
 
   return (
-    <div ref={rootRef} className={`grid grid-cols-[minmax(0,1fr)] gap-3 p-3 lg:h-full lg:overflow-hidden ${userMode && !path ? "" : "lg:grid-cols-[minmax(0,1fr)_360px]"}`}>
-      <section className="flex min-h-0 min-w-0 flex-col gap-3">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 className="flex items-center gap-2 text-lg font-bold"><FilePlus2 className="h-5 w-5 text-primary" />إنشاء عرض سعر</h2>
-          <div className="mr-auto flex flex-wrap items-center gap-1">
-            {(["res", "com"] as const).map((k) => (
-              <Button key={k} type="button" size={userMode ? "lg" : "sm"} variant={path === k ? "default" : "secondary"} onClick={() => { setPath(path === k ? null : k); if (k === "res" && dn === 30) setDn(50); setComM(null); setTiers(null); setInvs(null); setInvKw(null); setEq(null); setDaily(""); }} className="font-bold">{k === "res" ? "سكني" : "تجاري"}</Button>
+    <div ref={rootRef} className={`grid grid-cols-[minmax(0,1fr)] gap-3 p-3 lg:h-full ${userMode ? "mx-auto w-full max-w-md overflow-y-auto" : "lg:overflow-hidden lg:grid-cols-[minmax(0,1fr)_360px]"}`}>
+      <section className={`flex min-h-0 min-w-0 flex-col gap-3 ${userMode ? "pt-4" : ""}`}>
+        <div className={userMode ? "flex flex-col items-stretch gap-4 text-center" : "flex flex-wrap items-center gap-2"}>
+          <h2 className={`flex items-center gap-2 text-lg font-bold ${userMode ? "justify-center" : ""}`}><FilePlus2 className="h-5 w-5 text-primary" />إنشاء عرض سعر</h2>
+          <div className={userMode ? "flex flex-col gap-3" : "mr-auto flex flex-wrap items-center gap-1"}>
+            {userMode ? <div className="grid grid-cols-2 gap-3">{(["res", "com"] as const).map((k) => (
+              <Button key={k} type="button" variant={path === k ? "default" : "outline"} aria-pressed={path === k} onClick={() => { setPath(path === k ? null : k); setDnPicked(false); clearResult(); if (k === "res" && dn === 30) setDn(50); setComM(null); setTiers(null); setInvs(null); setInvKw(null); setEq(null); setDaily(""); }} className="h-14 text-base font-bold">{k === "res" ? "سكني" : "تجاري"}</Button>
+            ))}</div> : (["res", "com"] as const).map((k) => (
+              <Button key={k} type="button" size="sm" variant={path === k ? "default" : "secondary"} onClick={() => { setPath(path === k ? null : k); if (k === "res" && dn === 30) setDn(50); setComM(null); setTiers(null); setInvs(null); setInvKw(null); setEq(null); setDaily(""); }} className="font-bold">{k === "res" ? "سكني" : "تجاري"}</Button>
             ))}
-            {path === "com" && (["bill", "kwh", "diesel"] as const).map((m) => (
-              <button key={m} type="button" onClick={() => { setComM(m); setDaily(""); }} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${comM === m ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>{m === "bill" ? "فاتورة" : m === "kwh" ? "استهلاك شهري" : "الديزل"}</button>
-            ))}
-            {(path === "res" || (path === "com" && comM)) && ([[30, "نهار 70 / ليل 30"], [50, "50 / 50"], [70, "ليل 70 / نهار 30"]] as const).filter(([v]) => !(path === "res" && v === 30)).map(([v, label]) => (
+            {path === "com" && <div className={userMode ? "grid grid-cols-3 gap-2" : "contents"}>{(["bill", "kwh", "diesel"] as const).map((m) => (
+              <button key={m} type="button" onClick={() => { setComM(m); setDaily(""); setDnPicked(false); clearResult(); }} className={`rounded-lg border font-semibold ${userMode ? "h-12 text-sm" : "px-2 py-1.5 text-xs"} ${comM === m ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>{m === "bill" ? "فاتورة" : m === "kwh" ? "استهلاك شهري" : "الديزل"}</button>
+            ))}</div>}
+            {!userMode && (path === "res" || (path === "com" && comM)) && ([[30, "نهار 70 / ليل 30"], [50, "50 / 50"], [70, "ليل 70 / نهار 30"]] as const).filter(([v]) => !(path === "res" && v === 30)).map(([v, label]) => (
               <button key={v} type="button" onClick={() => setDn(v)} className={`rounded-lg border px-2 py-1.5 text-xs font-semibold ${dn === v ? "border-primary bg-primary/10 text-primary" : "bg-card"}`}>{label}</button>
             ))}
             {(path === "res" || (path === "com" && comM)) && (
-              <form onSubmit={(e) => { e.preventDefault(); const n = Number(daily); if (!(n > 0)) return; setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); setEq(null); const rec0 = opts[0]; if (rec0 && F.mode === "eq" && eqEligible(rec0)) { setTiers(null); setInvs(null); setLoadKw(""); setVolt(null); setLoadOpts(null); setBrandSel(null); setBrandPick(null); return setEq({ need: dailyNeed(path ?? "res", comM ?? "bill", n, kwhPrice), three: path === "com" || templateOf(rec0).some(([k]) => /_3P/.test(k)), template: templateOf(rec0), type: path === "com" ? "com" : rec0.type ?? "res" }); } const ic = F.mode === "eq" ? inverterChoices(opts) : []; if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className="flex items-center gap-1">
-                <input autoFocus value={daily} onChange={(e) => setDaily(e.target.value.replace(/[^\d.]/g, ""))} inputMode="decimal" placeholder={path === "res" || comM === "bill" ? "الفاتورة الشهرية (ريال)" : comM === "kwh" ? "الاستهلاك الشهري (كيلووات)" : "الديزل الشهري (لتر)"} className="w-40 rounded-lg border bg-card px-2 py-1.5 text-xs" />
-                <button type="submit" className="rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground">عرض</button>
+              <form ref={formRef} onSubmit={(e) => { e.preventDefault(); const n = Number(daily); if (!(n > 0)) return; setInvKw(null); const opts = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); setEq(null); const rec0 = opts[0]; if (rec0 && F.mode === "eq" && eqEligible(rec0)) { setTiers(null); setInvs(null); setLoadKw(""); setVolt(null); setLoadOpts(null); setBrandSel(null); setBrandPick(null); return setEq({ need: dailyNeed(path ?? "res", comM ?? "bill", n, kwhPrice), three: path === "com" || templateOf(rec0).some(([k]) => /_3P/.test(k)), template: templateOf(rec0), type: path === "com" ? "com" : rec0.type ?? "res" }); } const ic = F.mode === "eq" ? inverterChoices(opts) : []; if (ic.length) { setTiers(null); setInvs(ic); return; } setInvs(null); const t = tiersFrom(opts); if (!t) { setTiers(null); return setMsg("لا توجد منظومة مناسبة — يُحوّل للموظف المختص"); } showTiers(t); }} className={userMode ? "flex flex-col gap-3" : "flex items-center gap-1"}>
+                <input autoFocus value={daily} onChange={(e) => { setDaily(e.target.value.replace(/[^\d.]/g, "")); if (userMode) { setDnPicked(false); clearResult(); setEq(null); setInvs(null); } }} inputMode="decimal" placeholder={path === "res" || comM === "bill" ? "الفاتورة الشهرية (ريال)" : comM === "kwh" ? "الاستهلاك الشهري (كيلووات)" : "الديزل الشهري (لتر)"} className={userMode ? "h-14 w-full rounded-lg border bg-card px-3 text-center text-base" : "w-40 rounded-lg border bg-card px-2 py-1.5 text-xs"} />
+                {userMode ? Number(daily) > 0 && <>
+                  <div className="text-sm font-bold">متى تستخدم الكهرباء أكثر؟</div>
+                  <div className="grid gap-2">{([[30, "☀️ نهار 70٪ / ليل 30٪"], [50, "⚖️ نهار 50٪ / ليل 50٪"], [70, "🌙 نهار 30٪ / ليل 70٪"]] as const).filter(([v]) => !(path === "res" && v === 30)).map(([v, label]) => (
+                    <Button key={v} type="button" variant={dnPicked && dn === v ? "default" : "outline"} aria-pressed={dnPicked && dn === v} className="h-12 text-sm font-bold" onClick={() => { setDn(v); setDnPicked(true); setGo((g) => g + 1); }}>{label}</Button>
+                  ))}</div>
+                </> : <button type="submit" className="rounded-lg bg-primary px-2 py-1.5 text-xs font-bold text-primary-foreground">عرض</button>}
               </form>
             )}
           </div>
-          <div className="flex items-center gap-1 text-xs">
+          <div className={`flex items-center gap-1 text-xs ${userMode ? "justify-center" : ""}`}>
             <span className="text-muted-foreground">سعر الكيلووات:</span>
             {userMode ? <span className="font-bold">{kwhPrice} ريال</span> : kwhEdit === null
               ? <button type="button" onClick={() => setKwhEdit(String(kwhPrice))} className="rounded-lg border bg-card px-2 py-1 font-bold">{kwhPrice} ريال</button>
@@ -874,7 +888,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
             </>); })()}
           </div>
         )}
-        {(!userMode || path) && <>
+        {!userMode && <>
         <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">
           {[...TABLES.slice(0, -1), ...Object.keys(byCat).filter((k) => !TABLES.some((t) => t.k === k)).map((k) => ({ k, t: byCat[k]?.[0]?.category_title ?? k, i: Box })), TABLES[TABLES.length - 1]!].map((t) => { const n = countIn(t.k), all = t.k === "custom" ? 0 : byCat[t.k]?.length ?? 0; return (
             <button key={t.k} onClick={() => { setActive(t.k); setQ(""); }}
@@ -926,7 +940,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
         </>}
       </section>
 
-      {(!userMode || path) && <aside className="flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
+      {(!userMode || (path && dnPicked && chosen.length > 0)) && <aside className="flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
         {!userMode && <select value={custId ?? ""} onChange={(e) => pickCustomer(e.target.value)} className="rounded-md border bg-background px-2 py-1 text-xs">
           <option value="">— العميل: جديد / بدون —</option>
           {customers.map((c) => <option key={c.id} value={c.id}>{c.name || c.phone} {c.name ? `(${c.phone})` : ""}</option>)}
@@ -936,8 +950,9 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
           <input value={cust.city} onChange={(e) => setCust({ ...cust, city: e.target.value })} placeholder="المدينة" className="min-w-0 rounded-md border bg-background px-1.5 py-1 text-xs" />
           <input dir="ltr" value={cust.phone} onChange={(e) => setCust({ ...cust, phone: e.target.value })} placeholder="الهاتف" className="min-w-0 rounded-md border bg-background px-1.5 py-1 text-xs" />
         </div>
-        {editNote && chosen.length > 0 && <p className="rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">تقدر تعدّل هذا العرض قبل الحفظ أو الإرسال — التعديل على هذه النسخة فقط، والمنظومة الجاهزة وقائمة الأصناف لا تتغير. لإضافة صنف اختره من الجداول.</p>}
-        <h3 ref={chosenRef} className="flex items-center justify-between text-sm font-bold">الأصناف المختارة <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">{chosen.length}</span></h3>
+        {userMode && <div className="py-2 text-center"><div className="text-sm font-bold">عرض السعر</div>{presetTitle && <div className="text-xs text-muted-foreground">{presetTitle}</div>}</div>}
+        {!userMode && editNote && chosen.length > 0 && <p className="rounded-md bg-primary/10 px-2 py-1 text-[11px] font-semibold text-primary">تقدر تعدّل هذا العرض قبل الحفظ أو الإرسال — التعديل على هذه النسخة فقط، والمنظومة الجاهزة وقائمة الأصناف لا تتغير. لإضافة صنف اختره من الجداول.</p>}
+        {!userMode && <><h3 ref={chosenRef} className="flex items-center justify-between text-sm font-bold">الأصناف المختارة <span className="rounded-full bg-primary px-2 text-xs text-primary-foreground">{chosen.length}</span></h3>
         <ul className="min-h-40 flex-1 space-y-1 overflow-y-auto">
           {chosen.length === 0 && <li className="rounded-lg border border-dashed p-4 text-center text-xs text-muted-foreground">اضغط على أي صنف من الجداول لإضافته</li>}
           {chosen.map((l) => (
@@ -961,11 +976,11 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
               <button onClick={() => remove(l.key)} className="rounded p-0.5 text-destructive hover:bg-destructive/10"><Trash2 className="h-3.5 w-3.5" /></button>
             </li>))}
         </ul>
-        <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات على العرض (اختياري)" className="rounded-md border bg-background px-2 py-1 text-xs" />
+        <input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="ملاحظات على العرض (اختياري)" className="rounded-md border bg-background px-2 py-1 text-xs" /></>}
         <div className="flex items-center justify-between rounded-lg bg-ink px-3 py-1.5 text-ink-foreground">
           <span className="text-xs">الإجمالي</span><span className="text-base font-extrabold text-primary">{usd(total)}</span>
         </div>
-        {F.mode === "eq" && chosen.length > 0 && <button type="button" onClick={() => setShowEqD(true)} className="rounded-md border border-primary/50 py-1 text-xs font-bold text-primary hover:bg-primary/10">التفاصيل — كيف حُسب كل صنف</button>}
+        {!userMode && F.mode === "eq" && chosen.length > 0 && <button type="button" onClick={() => setShowEqD(true)} className="rounded-md border border-primary/50 py-1 text-xs font-bold text-primary hover:bg-primary/10">التفاصيل — كيف حُسب كل صنف</button>}
         {showEqD && <EquationDetails lines={chosen} items={items as EqItem[]} need={eqNeed ?? (Number(daily) > 0 ? dailyNeed(path ?? "res", comM ?? "bill", Number(daily), kwhPrice) : null)} nightPct={F.night[dn]} loadKw={Number(loadKw) > 0 ? Number(loadKw) : null} onClose={() => setShowEqD(false)} />}
         {msg && <p className="text-center text-xs font-semibold text-primary">{msg}</p>}
         <div className="grid grid-cols-2 gap-1.5">
