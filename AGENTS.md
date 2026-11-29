@@ -67,3 +67,5 @@ use the editor.
 - Include catalog_chunks in source backups/imports after catalogs, excluding generated fts, so restored PDF search retains the current document text.
 - Datasheet refreshes synchronize catalog specs, saved formulas and app/bot defaults; use usable PV Input, not PV Access, to avoid oversizing.
 - Keep accessory scaling in auto-rules and its bot port for parity.
+
+- User-mode quote screen is a one-step-at-a-time wizard in bot order (type → method → value → day/night → voltage → max load or pick inverter → battery/storage → quote), driven by `uQuote`/`uBat`/`uBack` in QuoteBuilder — so customers never see item tables and can step back.
