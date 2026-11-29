@@ -8,10 +8,13 @@ export const STORAGE_LABELS: Record<StorageChoice, string> = {
   h112s: "Hithium", pylon: "Pylontech (M1 / M5)", m1: "Pylontech M1", m5: "Pylontech M5", m1d: "Pylontech M1D", reef: "Pylontech ReefMagic", cab112: "Hithium 112C", cab261: "Pylontech 261", cab313: "Pylontech 313",
 };
 // Customer picks a group first, then a model inside it.
-export type StorageGroup = "bat" | "rack" | "cab";
+export type StorageGroup = "bat" | "m1" | "m5" | "m1d" | "reef" | "cab";
 export const STORAGE_GROUPS: { g: StorageGroup; label: string; opts: StorageChoice[] }[] = [
   { g: "bat", label: "Hithium 16HV", opts: ["h112s"] },
-  { g: "rack", label: "راكات", opts: ["m1", "m5", "m1d", "reef"] },
+  { g: "m1", label: "Pylontech M1", opts: ["m1"] },
+  { g: "m5", label: "Pylontech M5", opts: ["m5"] },
+  { g: "m1d", label: "Pylontech M1D", opts: ["m1d"] },
+  { g: "reef", label: "Pylontech ReefMagic", opts: ["reef"] },
   { g: "cab", label: "كبائن", opts: ["cab261", "cab313", "cab112"] },
 ];
 const up = (x: number) => Math.ceil(x - 1e-9);

@@ -954,7 +954,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
                 <button key={g.g} type="button" onClick={() => { setStGroup(g.g); if (g.opts.length === 1 || g.g === "bat") { pickStorage(g.opts[0]!); setBatDone(true); } }} aria-pressed={cur?.g === g.g} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${cur?.g === g.g ? "border-primary bg-primary text-primary-foreground" : "bg-card hover:bg-muted"}`}>{cur?.g === g.g ? "✓ " : ""}{g.label}</button>
               ))}
             </div>
-            {cur && cur.g !== "bat" && <div className="mt-1 flex flex-wrap gap-1 border-t pt-1">
+            {cur && cur.opts.length > 1 && <div className="mt-1 flex flex-wrap gap-1 border-t pt-1">
               {cur.opts.map((c) => (
                 <button key={c} type="button" onClick={() => { pickStorage(c); setBatDone(true); }} aria-pressed={storage === c} className={`rounded-lg border px-2 py-1 text-xs font-semibold ${storage === c ? "border-primary bg-primary/15" : "bg-card hover:bg-muted"}`}>{storage === c ? "✓ " : ""}{STORAGE_LABELS[c]}</button>
               ))}
