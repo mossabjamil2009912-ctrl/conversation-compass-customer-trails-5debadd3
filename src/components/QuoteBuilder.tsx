@@ -802,7 +802,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
                 {!(userMode && valOk) && <input autoFocus value={daily} onChange={(e) => { setDaily(e.target.value.replace(/[^\d.]/g, "")); if (userMode) { setDnPicked(false); clearResult(); setEq(null); setInvs(null); } }} inputMode="decimal" placeholder={path === "res" || comM === "bill" ? "الفاتورة الشهرية (ريال)" : comM === "kwh" ? "الاستهلاك الشهري (كيلووات)" : "الديزل الشهري (لتر)"} className={userMode ? "h-14 w-full rounded-lg border bg-card px-3 text-center text-base" : "w-40 rounded-lg border bg-card px-2 py-1.5 text-xs"} />}
                 {userMode && !valOk && <Button type="button" disabled={!(Number(daily) > 0)} onClick={() => { setValOk(true); const n = Number(daily); const o = path === "res" ? optionsForResBill(n, kwhPrice) : optionsForCom(comM ?? "bill", n, kwhPrice); const late = !!o[0] && F.mode === "eq" && eqEligible(o[0]); setDnLate(late); setPendPick(null); if (late) setGo((g) => g + 1); }} className="h-12 text-base font-bold">متابعة</Button>}
                 {userMode ? valOk && <>
-                  <div className="text-sm font-bold">متى تستخدم الكهرباء أكثر؟</div>
+                  <div className="text-sm font-bold">اختر نسبة الاستهلاك</div>
                   <div className="text-xs text-muted-foreground">اختر النسبة الأقرب لاستخدامك بين النهار والليل (إذا استخدامك بالليل أكثر، نقترح لك منظومة ببطاريات أكبر)</div>
                   <div className="grid gap-2">{([[30, "☀️ نهار 70٪ / ليل 30٪"], [50, "⚖️ نهار 50٪ / ليل 50٪"], [70, "🌙 نهار 30٪ / ليل 70٪"]] as const).filter(([v]) => !(path === "res" && v === 30)).map(([v, label]) => (
                     <Button key={v} type="button" variant={dnPicked && dn === v ? "default" : "outline"} aria-pressed={dnPicked && dn === v} className="h-12 text-sm font-bold" onClick={() => { setDn(v); setDnPicked(true); setGo((g) => g + 1); }}>{label}</Button>
@@ -822,7 +822,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
         </div>
         {userMode && pendPick && !dnPicked && (
           <div className="flex flex-col gap-3 text-center">
-            <div className="text-sm font-bold">متى تستخدم الكهرباء أكثر؟</div>
+            <div className="text-sm font-bold">اختر نسبة الاستهلاك</div>
             <div className="text-xs text-muted-foreground">اختر النسبة الأقرب لاستخدامك بين النهار والليل (إذا استخدامك بالليل أكثر، نقترح لك منظومة ببطاريات أكبر)</div>
             <div className="grid gap-2">{([[30, "☀️ نهار 70٪ / ليل 30٪"], [50, "⚖️ نهار 50٪ / ليل 50٪"], [70, "🌙 نهار 30٪ / ليل 70٪"]] as const).filter(([v]) => !(eq?.type !== "com" && v === 30)).map(([v, label]) => (
               <Button key={v} type="button" variant="outline" className="h-12 text-sm font-bold" onClick={() => { setDn(v); setDnPicked(true); pickInv(pendPick, v); }}>{label}</Button>
