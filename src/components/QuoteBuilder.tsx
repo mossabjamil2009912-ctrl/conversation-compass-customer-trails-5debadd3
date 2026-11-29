@@ -555,15 +555,17 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
   const [no, setNo] = useState<string | null>(null);
   const [generated, setGenerated] = useState(false);
   const [preview, setPreview] = useState<{ url: string; name: string; html: string } | null>(null);
-  const generate = async (src: Line[] = chosen) => {
+  // User mode: finishing the steps shows the buttons screen first; the quote opens only from «عرض السعر».
+  const generate = async (src: Line[] = chosen, open: boolean = !userMode) => {
     if (!src.length) return setMsg("اختر صنفا واحدا على الأقل");
+    if (!open) { setShownOnce(true); setMsg(null); return; }
     src = orderLines(src, catOfLine);
     setBusy(true); setMsg("جارٍ إنشاء ملف PDF...");
     try {
       const num = no ?? "ACTES-Q-" + Date.now().toString().slice(-6);
       const url = "";
       const { css, html } = await quoteDoc(num, cust, src, notes);
-      const doc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=760"><style>body{margin:0;background:#fff;padding:6mm 0}${css}</style></head><body>${html}<script>(function(){var q=document.querySelector(".qt");function f(){q.style.zoom="";var r=document.documentElement.clientWidth/q.offsetWidth;q.style.zoom=r<1?String(r):""}f();addEventListener("resize",f)})()</script></body></html>`;
+      const doc = `<!doctype html><html dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=760"><style>body{margin:0;background:#fff;padding:6mm 0}${css}</style></head><body>${html}<style>body{touch-action:pan-x pan-y}.zb{position:fixed;bottom:10px;left:10px;display:flex;gap:6px;z-index:9}.zb button{width:38px;height:38px;border-radius:50%;border:0;background:#1f1f21;color:#fff;font:bold 18px sans-serif;opacity:.85}@media print{.zb{display:none}}</style><div class="zb"><button data-z="in">+</button><button data-z="out">−</button><button data-z="fit">⤢</button></div><script>(function(){var q=document.querySelector(".qt"),s=1,b=1;function fit(){q.style.zoom="";var r=document.documentElement.clientWidth/q.offsetWidth;b=r<1?r:1}function ap(){s=Math.min(5,Math.max(1,s));q.style.zoom=String(b*s)}function f(){fit();ap()}f();addEventListener("resize",f);document.querySelector(".zb").addEventListener("click",function(e){var z=e.target.getAttribute("data-z");if(z==="in")s*=1.25;else if(z==="out")s/=1.25;else if(z==="fit")s=1;ap()});var d0=0,s0=1;function dist(t){return Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY)}addEventListener("touchstart",function(e){if(e.touches.length===2){d0=dist(e.touches);s0=s}},{passive:true});addEventListener("touchmove",function(e){if(e.touches.length===2&&d0){e.preventDefault();s=s0*dist(e.touches)/d0;ap()}},{passive:false});addEventListener("touchend",function(e){if(e.touches.length<2)d0=0})})()</script></body></html>`;
             setPreview({ url, name: `عرض سعر ${num} - ${cust.name || "عميل"}.pdf`, html: doc });
       setGenerated(true); setMsg(null);
     } catch (e) { setMsg("تعذر إنشاء PDF: " + (e as Error).message); } finally { setBusy(false); }
@@ -1050,7 +1052,7 @@ export function QuoteBuilder({ pw, initialCustomerId, userMode = false }: { pw: 
 
       {(!userMode || uQuote) && <aside className="flex min-h-0 min-w-0 flex-col gap-1.5 rounded-xl border bg-card p-2 shadow-sm">
         {userMode && shownOnce && !preview ? <div className="flex flex-col gap-3 py-8">
-          <button type="button" onClick={() => generate()} disabled={busy} className="rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الإنشاء..." : "عرض السعر"}</button>
+          <button type="button" onClick={() => generate(chosen, true)} disabled={busy} className="rounded-xl bg-primary px-3 py-3 text-sm font-bold text-primary-foreground disabled:opacity-50">{busy ? "جارٍ الإنشاء..." : "عرض السعر"}</button>
           <UserReports lines={chosen.map((l) => ({ key: l.key, name: l.name, qty: l.qty, category: catOfKey(l.key) }))} total={total} kwhPrice={kwhPrice} dailyKwh={eqNeed ?? (Number(daily) > 0 ? dailyNeed(path ?? "res", comM ?? "bill", Number(daily), kwhPrice) : null)} city={cust.city} customer={cust.name} />
           <button type="button" onClick={startOver} className="rounded-xl border px-3 py-3 text-sm font-bold">الرجوع للبداية</button>
         </div> : <>
