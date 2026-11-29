@@ -1,0 +1,1 @@
+UPDATE public.app_settings SET text_value = jsonb_set(text_value::jsonb, '{dod}', '0.9')::text, updated_at = now() WHERE key = 'formulas';

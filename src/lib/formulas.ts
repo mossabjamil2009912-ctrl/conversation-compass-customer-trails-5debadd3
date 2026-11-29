@@ -58,7 +58,7 @@ export type Formulas = {
 // Commercial system id shared with the bot (INV_TABLE rows): inverter kW - phase (1|3, HV = 3) - panels.
 export const comKey = (kw: number, three: boolean, panels: number) => `${kw}-${three ? 3 : 1}-${panels}`;
 export const DEFAULT_FORMULAS: Formulas = {
-  days: 26, sun: 5, dod: 0.85, night: { 30: 30, 50: 50, 70: 70 },
+  days: 26, sun: 5, dod: 0.9, night: { 30: 30, 50: 50, 70: 70 },
   resRanges: [[1.2], [2.5], [2.5], [4], [4], [5, 7.5], [13], [21], [31.7], [35.6], [55.4], [63.4], [71.3], [83.2], [106.9]],
   dcMaxLines: 10, dcStep: 2, acSingleV: 220, acThreeDiv: 658, acSafety: 1.25, cableM: 1, dcCablePerString: 80, acCablePerInv: 4, acTable1P: [[8, 10], [16, 25]], acTable3P: [[20, 10], [30, 16], [50, 35], [80, 70], [125, 120]], mc4PerString: 1,
   panelVoc: 48.5, coldFactor: 1.1, vmaxSingle: 500, vmaxThree: 800,
