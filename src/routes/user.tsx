@@ -14,7 +14,7 @@ export const Route = createFileRoute("/user")({
     { property: "og:title", content: "ACTES — إنشاء عرض سعر" },
     { property: "og:description", content: "إنشاء عرض سعر لمنظومة طاقة شمسية من أكتس." },
     { property: "og:type", content: "website" },
-    { name: "twitter:card", content: "summary_large_image" },
+    { name: "twitter:card", content: "summary" },
   ] }),
   component: UserPage,
 });
