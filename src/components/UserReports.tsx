@@ -1,11 +1,13 @@
+import { PdfView } from "@/components/PdfView";
 // User-mode study buttons shown after the quote: PVsyst, SLD diagram, economic feasibility.
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
 import { X, Download, Printer } from "lucide-react";
+import { itemsFromLines, itemLabel } from "@/lib/report-items";
 import { getStudySite } from "@/lib/user-reports.functions";
 import { CITY_AR, DIR_LABEL, simulate, SANAA_SITE, type Direction, type SystemSpec } from "@/lib/pvsyst-calc";
 
-export type ReportLine = { key: string; name: string; qty: number; category?: string | null | undefined };
+export type ReportLine = { key: string; name: string; qty: number; category?: string | null | undefined; specs?: string[] | undefined };
 const digits = (s: string) => s.replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x660));
 const num = (s: string, re: RegExp) => { const m = digits(s).match(re); return m?.[1] ? parseFloat(m[1]) : 0; };
 
@@ -32,10 +34,11 @@ const save = (url: string, file: string) => { const a = document.createElement("
 export function UserReports({ lines, total, kwhPrice, dailyKwh, city, customer }: { lines: ReportLine[]; total: number; kwhPrice: number; dailyKwh: number | null; city: string; customer: string }) {
   const siteFn = useServerFn(getStudySite);
   const spec = specFromLines(lines);
+  const items = itemsFromLines(lines);
   const [dlg, setDlg] = useState<"pv" | "fe" | null>(null);
   const [tilt, setTilt] = useState("15"); const [dir, setDir] = useState<Direction>("s");
   const [cty, setCty] = useState<string>(Object.entries(CITY_AR).find(([, l]) => city && city.includes(l.split(" ")[0]!))?.[0] ?? "sanaa");
-  const [company, setCompany] = useState(customer); const [rate, setRate] = useState("535");
+  const [company, setCompany] = useState(customer); const [rate, setRate] = useState("535"); const [diesel, setDiesel] = useState("1.1");
   const [busy, setBusy] = useState(false); const [err, setErr] = useState<string | null>(null);
   const [view, setView] = useState<View | null>(null);
   const who = (customer || company || "Customer").trim();
@@ -47,20 +50,21 @@ export function UserReports({ lines, total, kwhPrice, dailyKwh, city, customer }
     const t = Number(digits(tilt)); if (!(t >= 0 && t <= 60)) throw new Error("الميلان بين 0 و 60 درجة");
     const site = await siteFn({ data: { city: cty, tilt: t, dir } });
     const { buildReport } = await import("@/lib/pvsyst-pdf");
-    pdfView("دراسة PVsyst", await buildReport(who, spec!, site), `${who}_PVsyst.pdf`);
+    pdfView("دراسة PVsyst", await buildReport(who, spec!, site, new Date(), items), `${who}_PVsyst.pdf`);
   });
   const sld = () => run(async () => {
     const { buildSld } = await import("@/lib/sld-pdf"); const { buildSldDxf } = await import("@/lib/sld-dxf");
-    pdfView("مخطط SLD", await buildSld(who, spec!), `${who}_SLD.pdf`, { label: "ملف أوتوكاد DXF", file: `${who}_SLD.dxf`, data: buildSldDxf(who, spec!) });
+    pdfView("مخطط SLD", await buildSld(who, spec!, new Date(), items), `${who}_SLD.pdf`, { label: "ملف أوتوكاد DXF", file: `${who}_SLD.dxf`, data: buildSldDxf(who, spec!, items.battery?.qty) });
   });
   const feas = () => run(async () => {
     const r = Number(digits(rate)); if (!(r > 0)) throw new Error("أدخل سعر صرف الدولار");
     if (!company.trim()) throw new Error("أدخل اسم الشركة");
+    const dp = Number(digits(diesel)); if (!(dp > 0)) throw new Error("أدخل سعر لتر الديزل");
     const { feasibility } = await import("@/lib/feasibility-calc"); const { feasibilityHtml } = await import("@/lib/feasibility-report");
     const sim = simulate(spec!, SANAA_SITE);
     const annualKwh = Math.round(dailyKwh ? Math.min(sim.produced, dailyKwh * 365) : sim.produced);
-    const f = feasibility({ capex: total, annualKwh, tariffUsd: kwhPrice / r });
-    setView({ title: "دراسة الجدوى الاقتصادية", html: feasibilityHtml(f, { company: company.trim(), city: CITY_AR[cty] ?? "صنعاء", reference: "ACTES-F-" + Date.now().toString().slice(-6), kwp: sim.kwp, invKw: spec!.kw * spec!.invCount, batKwh: spec!.batKwh }), file: `دراسة جدوى - ${company.trim()}` });
+    const f = feasibility({ capex: total, annualKwh, tariffUsd: kwhPrice / r, dieselPrice: dp });
+    setView({ title: "دراسة الجدوى الاقتصادية", html: feasibilityHtml(f, { company: company.trim(), city: CITY_AR[cty] ?? "صنعاء", reference: "ACTES-F-" + Date.now().toString().slice(-6), kwp: sim.kwp, invKw: spec!.kw * spec!.invCount, batKwh: spec!.batKwh, invName: itemLabel(items.inverter), batName: itemLabel(items.battery) }), file: `دراسة جدوى - ${company.trim()}` });
   });
   const printHtml = () => { const w = window.open("", "_blank"); if (!w || !view?.html) return; w.document.write(view.html.replace("</body>", "<script>onload=()=>print()</script></body>")); w.document.close(); };
   const close = () => { if (view?.url) URL.revokeObjectURL(view.url); setView(null); };
@@ -83,6 +87,7 @@ export function UserReports({ lines, total, kwhPrice, dailyKwh, city, customer }
         </> : <>
           <input value={company} onChange={(e) => setCompany(e.target.value)} aria-label="اسم الشركة" placeholder="اسم الشركة" className="h-11 rounded-lg border bg-background px-3 text-center text-sm" />
           <label className="flex items-center justify-between gap-2 text-xs font-bold">سعر صرف الدولار (ريال)<input value={rate} onChange={(e) => setRate(e.target.value.replace(/[^\d.٠-٩]/g, ""))} inputMode="decimal" className="h-9 w-24 rounded-lg border bg-background px-2 text-center text-sm" /></label>
+          <label className="flex items-center justify-between gap-2 text-xs font-bold">سعر لتر الديزل بالدولار<input value={diesel} onChange={(e) => setDiesel(e.target.value.replace(/[^\d.٠-٩]/g, ""))} inputMode="decimal" className="h-9 w-24 rounded-lg border bg-background px-2 text-center text-sm" /></label>
         </>}
         <label className="flex flex-col gap-1 text-xs font-bold">المحافظة
           <select value={cty} onChange={(e) => setCty(e.target.value)} className="h-10 rounded-lg border bg-background px-2 text-sm">{Object.entries(CITY_AR).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></label>
@@ -93,7 +98,7 @@ export function UserReports({ lines, total, kwhPrice, dailyKwh, city, customer }
     {view && <div className="fixed inset-0 z-50 flex items-center justify-center bg-ink/70 p-2" onClick={close}>
       <div className="flex h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl bg-card shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center gap-2 border-b p-2"><b className="flex-1 truncate text-sm">{view.title}</b><button type="button" aria-label="إغلاق" onClick={close} className="rounded-md p-1.5 hover:bg-muted"><X className="h-4 w-4" /></button></div>
-        <iframe title={view.title} {...(view.url ? { src: view.url } : { srcDoc: view.html })} className="min-h-0 w-full flex-1 bg-background" />
+        {view.url ? <div className="flex min-h-0 w-full flex-1 flex-col bg-background"><PdfView url={view.url} /></div> : <iframe title={view.title} srcDoc={view.html} className="min-h-0 w-full flex-1 bg-background" />}
         <div className="flex flex-wrap gap-2 border-t p-2">
           {view.url ? <button type="button" onClick={() => save(view.url!, view.file)} className="flex flex-1 items-center justify-center gap-1 rounded-md bg-primary py-2 text-sm font-bold text-primary-foreground"><Download className="h-4 w-4" />حفظ PDF</button>
             : <button type="button" onClick={printHtml} className="flex flex-1 items-center justify-center gap-1 rounded-md bg-primary py-2 text-sm font-bold text-primary-foreground"><Printer className="h-4 w-4" />طباعة / حفظ PDF</button>}

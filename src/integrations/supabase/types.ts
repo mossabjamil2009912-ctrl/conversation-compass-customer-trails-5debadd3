@@ -264,7 +264,7 @@ export type Database = {
           key: string
           text_value?: string | null
           updated_at?: string
-          value?: number
+          value: number
         }
         Update: {
           key?: string
