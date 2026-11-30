@@ -1,7 +1,15 @@
 import { describe, it, expect } from "vitest";
-import { normalizeServerUrl } from "./server-url-rules";
+import { DEFAULT_FRONTEND_URL, LEGACY_FRONTEND_HOSTS, normalizeServerUrl } from "./server-url-rules";
 
 describe("normalizeServerUrl", () => {
+  it("uses the owner-selected frontend even when it belongs to another project", () => {
+    expect(DEFAULT_FRONTEND_URL).toBe("https://conversation-compass-customer-trailssjjs.lovable.app");
+    expect(normalizeServerUrl(DEFAULT_FRONTEND_URL)).toEqual({ ok: true, url: DEFAULT_FRONTEND_URL });
+  });
+  it("moves installed copies from the previous published host", () => {
+    expect(LEGACY_FRONTEND_HOSTS).toContain("conversation-compass-customer-trails.lovable.app");
+    expect(LEGACY_FRONTEND_HOSTS).not.toContain("conversation-compass-customer-trailssjjs.lovable.app");
+  });
   it("accepts a public https host", () => {
     expect(normalizeServerUrl("https://n8n.example.com/")).toEqual({ ok: true, url: "https://n8n.example.com" });
   });

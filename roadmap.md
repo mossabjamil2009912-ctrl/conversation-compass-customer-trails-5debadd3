@@ -6,3 +6,5 @@
 - [ ] Publish and point the n8n bot at the new URL — waiting on user
 - [x] Connect GitHub API in the new workspace
 - [x] Connect n8n in the new workspace
+- [x] Unify frontend, admin service and installed-app launch URLs on the requested host
+- [x] Verify saved frontend URL, bot host and update service
