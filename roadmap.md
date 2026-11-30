@@ -1,4 +1,6 @@
 # Roadmap
+- [x] Add compact battery electrical specifications to PDF/DXF without alternative DoD values or discharge durations; 20 tests passed and commercial quote/SLD visually verified on mobile.
+- [x] Equal HV strings: round panels up, preserve electrical limits, synchronize active bot, and verify the 11610 kWh quote (102 panels) and SLD (6×17).
 - [x] Adopt the current published address in app defaults, desktop launchers, bot, stored links and handoff snapshot.
 - [x] Import code, data and files from GitHub into Lovable Cloud
 - [x] User mode enters without a code
@@ -10,3 +12,4 @@
 - [x] SLD: quote-only equipment, used/allowed comparisons, approved titles, Grid/Load drawings in PDF and DXF; test and visually verify.
 - [x] Reconnect GitHub API after latest workspace move.
 - [x] Reconnect n8n after latest workspace move.
+- [x] Remember administrator entry on the device, preserve it across logout/user mode, and provide explicit forgetting with regression tests.
